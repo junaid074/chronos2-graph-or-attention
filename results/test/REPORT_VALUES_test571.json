@@ -1,0 +1,468 @@
+{
+ "env": {
+  "torch": "2.14.1+cu130",
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "chronos-forecasting": "3.0.0",
+  "numpy": "2.4.6"
+ },
+ "data_source": "raw METR-LA files (TorchSpatiotemporal/ProcessedDatasets on Hugging Face)",
+ "evaluated_on": "test",
+ "windows": 571,
+ "days": 24,
+ "span": [
+  "2012-06-04 04:45:00",
+  "2012-06-27 22:45:00"
+ ],
+ "clip": [
+  0.0,
+  70.0
+ ],
+ "independence_max_abs_diff": 0.0,
+ "table1_clipped": {
+  "historical_average": {
+   "MAE 15": 4.223,
+   "MAE 30": 4.147,
+   "MAE 60": 4.191,
+   "RMSE 60": 7.838
+  },
+  "last_value": {
+   "MAE 15": 3.494,
+   "MAE 30": 4.17,
+   "MAE 60": 5.412,
+   "RMSE 60": 10.408
+  },
+  "chronos2_per_sensor": {
+   "MAE 15": 3.105,
+   "MAE 30": 3.775,
+   "MAE 60": 4.973,
+   "RMSE 60": 9.972
+  },
+  "chronos2_all_sensor": {
+   "MAE 15": 3.018,
+   "MAE 30": 3.641,
+   "MAE 60": 4.775,
+   "RMSE 60": 9.58
+  },
+  "routeA_k4": {
+   "MAE 15": 3.042,
+   "MAE 30": 3.688,
+   "MAE 60": 4.829,
+   "RMSE 60": 9.672
+  },
+  "routeA_k4_rewired": {
+   "MAE 15": 3.064,
+   "MAE 30": 3.702,
+   "MAE 60": 4.824,
+   "RMSE 60": 9.662
+  },
+  "routeA_k16": {
+   "MAE 15": 3.025,
+   "MAE 30": 3.651,
+   "MAE 60": 4.762,
+   "RMSE 60": 9.499
+  },
+  "routeA_k16_rewired": {
+   "MAE 15": 3.04,
+   "MAE 30": 3.662,
+   "MAE 60": 4.774,
+   "RMSE 60": 9.569
+  },
+  "routeA_k32": {
+   "MAE 15": 3.021,
+   "MAE 30": 3.643,
+   "MAE 60": 4.751,
+   "RMSE 60": 9.477
+  },
+  "routeA_k32_rewired": {
+   "MAE 15": 3.03,
+   "MAE 30": 3.651,
+   "MAE 60": 4.771,
+   "RMSE 60": 9.563
+  }
+ },
+ "table1_raw": {
+  "historical_average": {
+   "MAE 15": 4.223,
+   "MAE 30": 4.147,
+   "MAE 60": 4.191,
+   "RMSE 60": 7.838
+  },
+  "last_value": {
+   "MAE 15": 3.494,
+   "MAE 30": 4.17,
+   "MAE 60": 5.412,
+   "RMSE 60": 10.408
+  },
+  "chronos2_per_sensor": {
+   "MAE 15": 3.107,
+   "MAE 30": 3.778,
+   "MAE 60": 4.978,
+   "RMSE 60": 10.028
+  },
+  "chronos2_all_sensor": {
+   "MAE 15": 3.018,
+   "MAE 30": 3.641,
+   "MAE 60": 4.775,
+   "RMSE 60": 9.58
+  },
+  "routeA_k4": {
+   "MAE 15": 3.042,
+   "MAE 30": 3.688,
+   "MAE 60": 4.829,
+   "RMSE 60": 9.673
+  },
+  "routeA_k4_rewired": {
+   "MAE 15": 3.064,
+   "MAE 30": 3.702,
+   "MAE 60": 4.825,
+   "RMSE 60": 9.664
+  },
+  "routeA_k16": {
+   "MAE 15": 3.025,
+   "MAE 30": 3.651,
+   "MAE 60": 4.762,
+   "RMSE 60": 9.499
+  },
+  "routeA_k16_rewired": {
+   "MAE 15": 3.04,
+   "MAE 30": 3.662,
+   "MAE 60": 4.775,
+   "RMSE 60": 9.57
+  },
+  "routeA_k32": {
+   "MAE 15": 3.021,
+   "MAE 30": 3.643,
+   "MAE 60": 4.751,
+   "RMSE 60": 9.477
+  },
+  "routeA_k32_rewired": {
+   "MAE 15": 3.03,
+   "MAE 30": 3.651,
+   "MAE 60": 4.771,
+   "RMSE 60": 9.563
+  }
+ },
+ "largest_mae_change_from_clipping": 0.0048,
+ "comparisons": {
+  "C2 all_sensor - per_sensor": {
+   "15min": {
+    "diff": -0.078,
+    "day_ci": [
+     -0.0912,
+     -0.065
+    ],
+    "window_ci": [
+     -0.0903,
+     -0.0661
+    ],
+    "rel_pct": -2.77
+   },
+   "30min": {
+    "diff": -0.121,
+    "day_ci": [
+     -0.1468,
+     -0.0972
+    ],
+    "window_ci": [
+     -0.14,
+     -0.1038
+    ],
+    "rel_pct": -3.53
+   },
+   "60min": {
+    "diff": -0.1778,
+    "day_ci": [
+     -0.2193,
+     -0.1347
+    ],
+    "window_ci": [
+     -0.2065,
+     -0.1504
+    ],
+    "rel_pct": -3.95
+   }
+  },
+  "k4: routeA - all_sensor": {
+   "15min": {
+    "diff": 0.0208,
+    "day_ci": [
+     0.0104,
+     0.0312
+    ],
+    "window_ci": [
+     0.0119,
+     0.0305
+    ],
+    "rel_pct": 0.76
+   },
+   "30min": {
+    "diff": 0.0419,
+    "day_ci": [
+     0.0271,
+     0.0586
+    ],
+    "window_ci": [
+     0.0282,
+     0.0564
+    ],
+    "rel_pct": 1.27
+   },
+   "60min": {
+    "diff": 0.0478,
+    "day_ci": [
+     0.024,
+     0.0727
+    ],
+    "window_ci": [
+     0.0235,
+     0.0747
+    ],
+    "rel_pct": 1.11
+   }
+  },
+  "k4: routeA - rewired": {
+   "15min": {
+    "diff": -0.0206,
+    "day_ci": [
+     -0.0286,
+     -0.0127
+    ],
+    "window_ci": [
+     -0.0272,
+     -0.0137
+    ],
+    "rel_pct": -0.74
+   },
+   "30min": {
+    "diff": -0.0126,
+    "day_ci": [
+     -0.0223,
+     -0.0022
+    ],
+    "window_ci": [
+     -0.0228,
+     -0.003
+    ],
+    "rel_pct": -0.38
+   },
+   "60min": {
+    "diff": 0.0042,
+    "day_ci": [
+     -0.0153,
+     0.0247
+    ],
+    "window_ci": [
+     -0.0126,
+     0.0208
+    ],
+    "rel_pct": 0.1
+   }
+  },
+  "k16: routeA - all_sensor": {
+   "15min": {
+    "diff": 0.0057,
+    "day_ci": [
+     -0.0024,
+     0.0134
+    ],
+    "window_ci": [
+     -0.002,
+     0.0144
+    ],
+    "rel_pct": 0.21
+   },
+   "30min": {
+    "diff": 0.0086,
+    "day_ci": [
+     -0.0024,
+     0.0197
+    ],
+    "window_ci": [
+     -0.0038,
+     0.0217
+    ],
+    "rel_pct": 0.26
+   },
+   "60min": {
+    "diff": -0.0129,
+    "day_ci": [
+     -0.0277,
+     0.0025
+    ],
+    "window_ci": [
+     -0.0349,
+     0.0099
+    ],
+    "rel_pct": -0.3
+   }
+  },
+  "k16: routeA - rewired": {
+   "15min": {
+    "diff": -0.0137,
+    "day_ci": [
+     -0.0195,
+     -0.0079
+    ],
+    "window_ci": [
+     -0.0209,
+     -0.0061
+    ],
+    "rel_pct": -0.5
+   },
+   "30min": {
+    "diff": -0.0107,
+    "day_ci": [
+     -0.0191,
+     -0.0026
+    ],
+    "window_ci": [
+     -0.0211,
+     0.0004
+    ],
+    "rel_pct": -0.32
+   },
+   "60min": {
+    "diff": -0.0119,
+    "day_ci": [
+     -0.0269,
+     0.0031
+    ],
+    "window_ci": [
+     -0.0271,
+     0.0041
+    ],
+    "rel_pct": -0.28
+   }
+  },
+  "k32: routeA - all_sensor": {
+   "15min": {
+    "diff": 0.0025,
+    "day_ci": [
+     -0.0044,
+     0.0092
+    ],
+    "window_ci": [
+     -0.0034,
+     0.0093
+    ],
+    "rel_pct": 0.09
+   },
+   "30min": {
+    "diff": 0.0015,
+    "day_ci": [
+     -0.0081,
+     0.0104
+    ],
+    "window_ci": [
+     -0.0084,
+     0.0121
+    ],
+    "rel_pct": 0.04
+   },
+   "60min": {
+    "diff": -0.0226,
+    "day_ci": [
+     -0.0386,
+     -0.0075
+    ],
+    "window_ci": [
+     -0.0417,
+     -0.0043
+    ],
+    "rel_pct": -0.52
+   }
+  },
+  "k32: routeA - rewired": {
+   "15min": {
+    "diff": -0.0077,
+    "day_ci": [
+     -0.0127,
+     -0.0028
+    ],
+    "window_ci": [
+     -0.0136,
+     -0.0016
+    ],
+    "rel_pct": -0.28
+   },
+   "30min": {
+    "diff": -0.0077,
+    "day_ci": [
+     -0.0148,
+     -0.0006
+    ],
+    "window_ci": [
+     -0.0163,
+     0.0013
+    ],
+    "rel_pct": -0.23
+   },
+   "60min": {
+    "diff": -0.0188,
+    "day_ci": [
+     -0.0304,
+     -0.008
+    ],
+    "window_ci": [
+     -0.0337,
+     -0.0047
+    ],
+    "rel_pct": -0.44
+   }
+  }
+ },
+ "ksweep_mae": {
+  "4": {
+   "road": {
+    "15min": 3.042,
+    "30min": 3.688,
+    "60min": 4.829
+   },
+   "rewired": {
+    "15min": 3.064,
+    "30min": 3.702,
+    "60min": 4.824
+   }
+  },
+  "16": {
+   "road": {
+    "15min": 3.025,
+    "30min": 3.651,
+    "60min": 4.762
+   },
+   "rewired": {
+    "15min": 3.04,
+    "30min": 3.662,
+    "60min": 4.774
+   }
+  },
+  "32": {
+   "road": {
+    "15min": 3.021,
+    "30min": 3.643,
+    "60min": 4.751
+   },
+   "rewired": {
+    "15min": 3.03,
+    "30min": 3.651,
+    "60min": 4.771
+   }
+  }
+ },
+ "unreachable_neighbour_sensors": {
+  "4": 0,
+  "16": 2,
+  "32": 10
+ },
+ "run_minutes": {
+  "chronos2_per_sensor": 0.95,
+  "chronos2_all_sensor": 0.7,
+  "routeA_k4": 3.63,
+  "routeA_k4_rewired": 3.63,
+  "routeA_k16": 11.69,
+  "routeA_k16_rewired": 11.69,
+  "routeA_k32": 23.05,
+  "routeA_k32_rewired": 23.04
+ },
+ "note": "Validation only; test set untouched. k-sweep is exploratory (logged in the analysis plan)."
+}

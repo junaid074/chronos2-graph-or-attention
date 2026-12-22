@@ -1,0 +1,290 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[letterpaper,margin=0.75in]{geometry}
+\usepackage{times}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx,booktabs,multirow,amsmath,microtype}
+\usepackage[usenames,dvipsnames]{xcolor}
+\usepackage[small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlength{\columnsep}{0.25in}
+\setlength{\tabcolsep}{3.6pt}
+\setlist{nosep,leftmargin=1.2em}
+\newcommand{\s}{$^{*}$}
+\newcommand{\m}{$-$}
+\title{\vspace{-1.2em}\Large\textbf{Does Chronos-2 Still Need the Road Graph?\\Explicit Spatial Priors versus Cross-Series In-Context Learning for Traffic Forecasting}}
+\author{Junaid Tariq (25280044) \quad Daniyal Tayyub (24280023)\\
+\small AI651: Deep Learning for Time, Space, and Graphs, Fall 2026}
+\date{\vspace{-1.5em}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Chronos-2, a time-series foundation model, already shares information across sensors through group attention. We ask whether a traffic network's known road graph still adds information on top of that. On METR-LA (207 loop detectors) we keep Chronos-2 frozen and test the graph in two ways. Route~A restricts group attention to each sensor and its $k$ road neighbours, with no training. Route~B trains a small residual GATv2 adapter on zero-shot forecasts and context features, against a size-matched MLP and a degree-preserving rewired graph. All settings were fixed on validation data and recorded in a pre-registered analysis plan before a single run on 571 test windows; intervals resample whole days. Attending over all sensors beats per-sensor forecasting by 2.8--4.0\%. Restricting attention to four road neighbours is worse than all-sensor attention at every horizon (by 0.8--1.3\%), and 16 or 32 neighbours only tie it; road neighbours beat random neighbours of the same size by 0.2--0.7\%. With the full 83-day training period a trained adapter improves on zero-shot Chronos-2 by 1.0--7.5\%, but a no-graph MLP is better than the graph adapter at 30 and 60 minutes. The road graph helps only with little data: trained on 8 days, the graph adapter beats both controls at 15 and 30 minutes, while on 2.5 days every adapter is worse than zero-shot. At 60 minutes a slot-of-week historical average beats every Chronos-2 variant. Our answer is mostly no: Chronos-2's cross-series attention captures nearly all the value of the road graph at inference time.
+\end{abstract}
+
+\section{Introduction}
+Traffic sensors sit on a road network, and for a decade the standard way to forecast them has been a spatiotemporal graph neural network (STGNN) trained on each network's own history \cite{dcrnn,stgcn,gwn}. Pretrained time-series foundation models (TSFMs) offer a different route: they forecast a new series with no training at all \cite{chronos,timesfm}, and recent benchmarks find them competitive on transport data \cite{pulido,lizw}. The newest of them, Chronos-2 \cite{chronos2}, adds \emph{group attention}: series submitted together can exchange information at every layer, so the model can learn cross-sensor relations from the context alone.
+
+This raises a question that the two lines of work do not answer on their own. If Chronos-2 already looks across all sensors, is the explicit road graph, the defining input of an STGNN, still worth anything? A clear answer matters in practice: building and maintaining a sensor graph costs effort, and new deployments often have only days of data.
+
+\textbf{Objectives.} We test the marginal value of the known road graph on top of a frozen Chronos-2:
+\begin{itemize}
+\item \textbf{RQ1:} Does restricting group attention to road neighbours beat attention over all sensors?
+\item \textbf{RQ2:} How much training data does a small trained adapter need before it beats zero-shot Chronos-2?
+\item \textbf{RQ3:} Is any gain due to the graph, or would a network of equal size without a graph do as well?
+\end{itemize}
+
+\textbf{Scope.} One dataset (METR-LA), one frozen backbone (Chronos-2), zero-shot inference plus adapters of about 28k parameters. We left out PeMS-Bay because Chronos-2's training data includes LargeST 2017 \cite{chronos2}, which overlaps PeMS-Bay in source, region and year, and we could not rule out shared sensors in time. Robustness to missing sensors and transfer between networks, planned in our proposal, are out of scope here.
+
+\textbf{Contributions.} (i) A controlled comparison of the road graph against Chronos-2's native cross-series attention, with a size-matched no-graph control and a rewired-graph placebo. (ii) A leakage-safe low-data protocol (3\%, 10\%, 100\% of the training period) for trained adapters on a frozen TSFM. (iii) A pre-registered analysis with decision rules fixed before a single test run, which turns a negative result into a usable one. We do not claim a new architecture.
+
+\section{Related Work}
+\textbf{Spatiotemporal GNNs.} DCRNN \cite{dcrnn} combined diffusion convolution on the road graph with a recurrent encoder--decoder and introduced the METR-LA benchmark we use. STGCN \cite{stgcn} replaced recurrence with gated temporal convolutions, and Graph WaveNet \cite{gwn} learned an adaptive adjacency matrix next to the given one. All three are trained from scratch on each network.
+
+\textbf{Time-series foundation models.} Chronos \cite{chronos} tokenises scaled values and trains a language model over them; TimesFM \cite{timesfm} is a patch-based decoder pretrained on a large corpus. Chronos-2 \cite{chronos2} adds group attention, so related series and covariates inform each other in context. On transport data, zero-shot Chronos-2 is a strong baseline across ten benchmarks \cite{pulido}, and zero-shot Chronos and Lag-Llama beat trained deep models on traffic flow \cite{lizw}. A 30-dataset study finds that fine-tuning such models can hurt when training data is small \cite{paysoff}.
+
+\textbf{Adding structure to pretrained forecasters.} ChronosX \cite{chronosx} injects exogenous covariates into a pretrained Chronos; AdaPTS \cite{adapts} learns feature-space adapters so univariate models can forecast multivariate series; ChaTSFM \cite{chatsfm} adds a channel adapter that lets frozen TSFMs use inter-channel similarity zero-shot. TopoPrimer \cite{topoprimer} feeds topological coordinates derived from correlations to Chronos and TimesFM through a light adapter trained on cached forecasts, with METR-LA among its benchmarks. KG-Chronos-2 \cite{kgchronos} couples a frozen Chronos-2 with knowledge-graph retrieval and a correction model for hydraulic simulation. FactoST \cite{factost} and OpenCity \cite{opencity} pretrain their own spatiotemporal backbones, and GAS-PFN \cite{gaspfn} pretrains a graph-aware prior-data fitted network on road topology for zero-shot traffic forecasting.
+
+\textbf{Analyses of cross-series information.} Gupta et al.\ \cite{gupta} blended neighbour forecasts around Chronos and TimesFM after the fact and saw gains of about 1--2\%, while a natively multivariate TSFM beat both. Fore et al.\ \cite{fore} decomposed Chronos-2's group attention and found that pooling across series does most of the work, while learned weighting can hurt for in-context groups.
+
+\textbf{Gap.} To our knowledge, none of these isolates the marginal value of a \emph{known physical graph} against Chronos-2's own cross-series attention, under matched adapter capacity, a placebo graph and controlled data budgets.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_method.png}
+\caption{The two routes. Route A changes only which sensors share a Chronos-2 group. Route B keeps all-sensor Chronos-2 and trains an adapter that predicts a correction to its forecast; three adapters with almost the same parameter count differ only in the graph they use.}
+\label{fig:method}
+\end{figure*}
+
+\section{Methodology}
+\subsection{Data and protocol}
+METR-LA \cite{dcrnn} holds speeds from 207 loop detectors on Los Angeles highways at five-minute resolution, 1~March to 27~June 2012: 34{,}272 steps, of which 8.11\% are missing (recorded as zero). We read the raw files and road distances from the Torch Spatiotemporal mirror \cite{tsl}. The split is chronological, 70/10/20, with boundaries at steps 23{,}990 and 27{,}417. Each window uses $C=288$ steps (24~h) of context to forecast $H=12$ steps (60~min); we score 15, 30 and 60 minutes. Evaluation windows start every 12 steps: 285 validation windows (23~May--4~June, 13 days) and 571 test windows (4--27~June, 24 days). Missing readings are forward-filled from past values for model input only and are masked out of every metric (MAE, RMSE). Zero-shot Chronos-2 occasionally returns impossible speeds (as low as $-275.6$ mph on validation), so all methods' forecasts are clipped to 0--70 mph, a rule fixed before the test run.
+
+\textbf{Baselines.} A slot-of-week historical average (per-sensor training mean for each five-minute slot of the week); the last observed value; Chronos-2 \emph{per sensor} (each sensor an independent item); and Chronos-2 \emph{all-sensor} (one 207-variate item, so group attention spans every sensor).
+
+\subsection{Route A: graph-restricted group attention}
+For sensor $i$ we submit it with its $k$ nearest neighbours by symmetrised road distance as one group and keep only $i$'s forecast (Fig.~\ref{fig:method}). Chronos-2 groups are disjoint, so these ego-groups are duplicated, and Route~A costs $k{+}1$ times the forecasts of all-sensor mode. The pre-registered setting is $k=4$; $k=16$ and $32$ were added as secondary comparisons after a validation sweep over $k\in\{4,8,16,32\}$. The placebo keeps every sensor's in- and out-degree but rewires the $k$-nearest-neighbour graph by repeated double-edge swaps \cite{maslov}. At $k=16$ two sensors, and at $k=32$ ten, have fewer than $k$ reachable neighbours; their remaining slots hold unreachable sensors, which makes those groups partly random.
+
+\subsection{Route B: a residual adapter}
+\textbf{Inputs.} For each sensor and window the adapter reads 31 features: the all-sensor zero-shot forecast (12), the last 12 speeds, the share of those that were missing, the 24-hour context mean and standard deviation, and sine/cosine of time of day and week. All are z-scored with per-sensor statistics of the training prefix only. We use the forecast rather than Chronos-2's hidden states because we could not confirm a public function that returns them.
+
+\textbf{Adapters.} A linear layer maps 31 features to $d=64$, followed by two blocks and a linear head to 12 outputs. In \textbf{GATv2-road} each block is a dense GATv2 layer \cite{gatv2} with two heads over the sensor itself plus 8 road neighbours, with the Gaussian road weight $\exp(-(d_{ij}/\sigma)^2)$ \cite{dcrnn} as an edge feature, a residual connection and LayerNorm. \textbf{GATv2-rewired} uses the same layer on the degree-preserving rewired graph, with the real weights moved to the new edges so their distribution is unchanged. The \textbf{MLP} replaces attention by a per-sensor block $64{\to}97{\to}64$, giving 28{,}238 parameters against 28{,}300. The head is initialised to zero, so the forecast $\hat y = \mathrm{clip}(\hat y^{FM}+\sigma_i\Delta, 0, 70)$ equals the zero-shot forecast before training.
+
+\textbf{Training.} Masked Huber loss ($\delta=1$) in z-space, AdamW \cite{adamw} (learning rate $10^{-3}$, weight decay $10^{-4}$), batches of 16 windows, gradient clipping at 1.0, at most 60 epochs with early stopping (patience 8) on an inner validation set from the last 20\% of each training prefix. Prefixes are the first 3\% (719 steps, 2.5 days; 276 training and 133 inner-validation windows), 10\% (2{,}399 steps, 8.3 days; 1{,}620 and 469) and 100\% (23{,}990 steps, 83 days; 3{,}149 and 798, stride 6) of the training period; the 1\% prefix of our proposal is shorter than one 300-step window and yields no samples. Three seeds per setting, 27 adapters in total, with no hyperparameter tuning.
+
+\subsection{Statistics and pre-registration}
+For each comparison we compute the per-window MAE difference, averaged over seeds for Route~B, and a 95\% bootstrap interval that resamples whole days (2{,}000 resamples) \cite{efron,kunsch}, because windows from the same day are correlated. Before any model was evaluated we committed an analysis plan with predictions and decision rules: \textbf{C1} counts as ``the graph helps in context'' only if the interval excludes zero at two of three horizons and the gain is at least 1\%; \textbf{C3} counts as ``the graph matters'' only if GATv2-road beats \emph{both} the MLP and the rewired adapter at two of three horizons; \textbf{C5} asks whether the adapter beats zero-shot. All choices used validation data; the frozen settings and the list of test comparisons were logged before the single test run. Twenty tests cover the data pipeline, the Route~B features and the loader, and a GPU self-test checked that attention never reaches non-neighbours, that untrained adapters reproduce the zero-shot forecast, and that parameter counts match. Runs used Colab A100 and L4 GPUs with \texttt{chronos-forecasting} 3.0.0.
+
+\section{Results}
+All numbers in this section are on the test set unless stated otherwise; Appendix~\ref{app:val} gives the validation results.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{2.6pt}
+\caption{Test results (571 windows): masked MAE and RMSE in mph. Route B rows are means over three seeds, trained on 100\% of the training period. Best per column in bold.}
+\label{tab:main}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Method & MAE 15 & MAE 30 & MAE 60 & RMSE 60\\
+\midrule
+Historical average & 4.223 & 4.147 & \textbf{4.191} & \textbf{7.838}\\
+Last value & 3.494 & 4.170 & 5.412 & 10.408\\
+Chronos-2, per sensor & 3.105 & 3.775 & 4.973 & 9.972\\
+Chronos-2, all-sensor & 3.018 & 3.641 & 4.775 & 9.580\\
+\midrule
+Route A, $k=4$ road & 3.042 & 3.688 & 4.829 & 9.672\\
+Route A, $k=4$ rewired & 3.064 & 3.702 & 4.824 & 9.662\\
+Route A, $k=16$ road & 3.025 & 3.651 & 4.762 & 9.499\\
+Route A, $k=16$ rewired & 3.040 & 3.662 & 4.774 & 9.569\\
+Route A, $k=32$ road & 3.021 & 3.643 & 4.751 & 9.477\\
+Route A, $k=32$ rewired & 3.030 & 3.651 & 4.771 & 9.563\\
+\midrule
+Route B, MLP & 2.998 & \textbf{3.475} & 4.251 & 8.202\\
+Route B, GATv2 road & \textbf{2.987} & 3.498 & 4.415 & 8.434\\
+Route B, GATv2 rewired & 3.031 & 3.507 & 4.382 & 8.455\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\centering\small
+\caption{Pre-registered comparisons on the test set. Each cell is the relative difference in MAE, A minus B, as a percentage of B; negative means A is better. $^{*}$: the 95\% day-block interval excludes zero.}
+\label{tab:verdicts}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccl@{}}
+\toprule
+ID & Comparison (A $-$ B) & 15 min & 30 min & 60 min & Verdict against the decision rule\\
+\midrule
+C2 & Chronos-2 all-sensor $-$ per-sensor & \m2.8\s & \m3.5\s & \m4.0\s & Confirmed, as predicted\\
+C1 & Route A $k=4$ road $-$ all-sensor & +0.8\s & +1.3\s & +1.1\s & Negative: worse at every horizon\\
+C1b & Route A $k=16$ road $-$ all-sensor & +0.2 & +0.3 & \m0.3 & Not met: no difference\\
+C1c & Route A $k=32$ road $-$ all-sensor & +0.1 & +0.0 & \m0.5\s & Not met: one horizon, below 1\%\\
+-- & Route A road $-$ rewired, $k=4$ / 16 / 32 & \m0.7\s/\m0.5\s/\m0.3\s & \m0.4\s/\m0.3\s/\m0.2\s & +0.1/\m0.3/\m0.4\s & Small, consistent advantage of road geometry\\
+\midrule
+C5 & Route B GATv2-road $-$ zero-shot, 100\% & \m1.0\s & \m3.9\s & \m7.5\s & Met: the adapter helps\\
+C5 & \quad same, 10\% & +0.6\s & \m2.4\s & \m5.6\s & Met at 30 and 60 min\\
+C5 & \quad same, 3\% & +5.2\s & +7.0\s & +5.9\s & Fails: worse than zero-shot\\
+C3 & GATv2-road $-$ MLP / $-$ rewired, 3\% & \m2.2\s / +0.4\s & \m4.4\s / \m0.9\s & \m4.9\s / \m2.1\s & Met, but all adapters lose to zero-shot\\
+C3 & \quad same, 10\% & \m0.6\s / \m0.7\s & \m1.7\s / \m0.6\s & 0.0 / +0.7\s & Met at 15 and 30 min\\
+C3 & \quad same, 100\% & \m0.4 / \m1.5\s & +0.7\s / \m0.3 & +3.9\s / +0.8\s & Not met: the MLP is better\\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\textbf{Cross-series attention (C2).} Attending over all 207 sensors beats forecasting each sensor alone by 2.8\%, 3.5\% and 4.0\% at 15, 30 and 60 minutes (Table~\ref{tab:verdicts}), matching our prediction and the validation result (Table~\ref{tab:replication}).
+
+\textbf{Route A (RQ1).} The pre-registered setting, four road neighbours, is worse than all-sensor attention at every horizon, by 0.021, 0.042 and 0.048 mph (intervals $[0.010, 0.031]$, $[0.027, 0.059]$, $[0.024, 0.073]$). Larger road groups close the gap (Fig.~\ref{fig:ksweep}): $k=16$ ties all-sensor attention at every horizon, and $k=32$ is better only at 60 minutes, by 0.023 mph (0.5\%, interval $[-0.039, -0.008]$), which is below our 1\% bar. Road neighbours beat random neighbours of the same size in 7 of 9 cells, by 0.2--0.7\%, a smaller effect than the 0.6--1.0\% seen on validation. Group size, not geometry, explains most of the curve: moving from 4 to 32 road neighbours lowers 60-minute MAE by 0.078 mph, while road versus random at $k=32$ differs by 0.019 mph.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_routeA_ksweep_test.png}
+\caption{Route A on the test set: MAE against neighbourhood size for road and rewired neighbours. The y-axes do not start at zero; the largest gap shown is about 1\% of MAE.}
+\label{fig:ksweep}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_routeB_lowdata_test.png}
+\caption{Route B on the test set: MAE against the share of the training period used (mean and standard deviation over three seeds). The horizontal line is zero-shot all-sensor Chronos-2.}
+\label{fig:lowdata}
+\end{figure}
+
+\textbf{Route B and data size (RQ2).} With the full training period the road-graph adapter improves on zero-shot Chronos-2 at every horizon, by 1.0\%, 3.9\% and 7.5\% (Table~\ref{tab:verdicts}); the MLP adapter improves by 0.7\%, 4.6\% and 11.0\%. With 10\% (8.3 days) the adapter helps at 30 and 60 minutes and is 0.6\% worse at 15 minutes. With 3\% (2.5 days) every adapter is worse than zero-shot, by 5--7\% for the road-graph adapter and 7--12\% for the MLP (Fig.~\ref{fig:lowdata}). Inner-validation error still fell during training at 3\%, so the loss appears only on the later test period: the 2.5-day prefix covers 1--3 March and none of the weekly cycle, which is a plausible cause we did not test.
+
+\textbf{Graph or capacity (RQ3).} At 10\% the road-graph adapter beats the MLP at 15 and 30 minutes (by 0.6\% and 1.7\%) and the rewired adapter at the same horizons (by 0.7\% and 0.6\%), which meets our C3 rule; at 60 minutes it ties the MLP and is 0.7\% worse than the rewired graph. At 100\% the result reverses: the MLP is better than the road-graph adapter at 30 and 60 minutes (by 0.7\% and 3.9\%), so the graph does not matter once data is plentiful. At 3\% the road graph limits the damage of training (4.9\% better than the MLP at 60 minutes), but every adapter there loses to zero-shot.
+
+\textbf{The weekly baseline.} At 60 minutes the slot-of-week historical average beats every Chronos-2 method on test, with MAE 4.191 against 4.251 for the best adapter and 4.775 for zero-shot, and RMSE 7.838 against 8.202 (Table~\ref{tab:main}). At 15 and 30 minutes it is the worst method after the last value.
+
+\begin{table}[t]
+\centering\small
+\caption{Validation versus test for key comparisons (relative MAE difference, A $-$ B, \%). $^{*}$: interval excludes zero.}
+\label{tab:replication}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Comparison & Horizon & Validation & Test\\
+\midrule
+C2 all-sensor $-$ per-sensor & 60 & \m5.4\s & \m4.0\s\\
+C1 Route A $k=4$ $-$ all-sensor & 60 & +1.7\s & +1.1\s\\
+Route A $k=32$ $-$ all-sensor & 60 & \m0.8\s & \m0.5\s\\
+Route A $k=32$ road $-$ rewired & 60 & \m0.9\s & \m0.4\s\\
+C5 GATv2-road $-$ zero-shot, 100\% & 60 & \m6.6\s & \m7.5\s\\
+C3a GATv2-road $-$ MLP, 10\% & 30 & \m3.4\s & \m1.7\s\\
+C3a GATv2-road $-$ MLP, 100\% & 60 & +1.1 & +3.9\s\\
+C5 GATv2-road $-$ zero-shot, 3\% & 60 & +7.1\s & +5.9\s\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Validation to test.} Every comparison kept its direction between validation and test except two (Table~\ref{tab:replication}): at 100\% the GATv2-versus-MLP tie on validation became an MLP win on test, and at 10\% the adapter's 15-minute tie became a small loss. The test period is harder overall: zero-shot 60-minute MAE is 4.775 on test against 4.071 on validation. Zero-shot all-sensor Chronos-2 gave identical test numbers in two separate runs on different GPUs.
+
+\section{Discussion}
+\textbf{What is complete.} Zero-shot baselines, Route~A with its placebo at three neighbourhood sizes, and Route~B with two controls at three data sizes and three seeds, each selected on validation and scored once on test with day-block intervals. The answer to our title question is \emph{mostly no}. At inference time, Chronos-2's attention over all sensors already captures nearly all of what the road graph offers: a road neighbourhood only matches it when it is large, and the residual geometric advantage over a random neighbourhood is a few tenths of a percent. A learned use of the graph pays off in one regime, a small adapter trained on about a week of data, which is the setting of a new deployment. With three months of data a plain MLP adapter is better.
+
+\textbf{Challenges.} (i) Zero-shot Chronos-2 sometimes collapses: on validation, 73 per-sensor forecast values fell below zero, the lowest at $-275.6$ mph; clipping changed no test MAE by more than 0.005 mph but lowered per-sensor 60-minute RMSE from 10.028 to 9.972. (ii) A 48-window preliminary run suggested that road and random neighbours were indistinguishable; the full 285-window validation run showed a small but consistent road advantage, so the early reading was underpowered. (iii) A unit test caught a bug that could make a sensor its own neighbour when it had fewer than $k$ reachable neighbours; it could not occur at $k=4$ and was fixed before the sweep. (iv) The test run printed stale ``validation'' labels copied from an earlier notebook; the data were the test windows, and the labels were corrected afterwards.
+
+\textbf{Limitations.} One dataset and one backbone. No trained STGNN baseline: Graph WaveNet was dropped for time, so we cannot place these numbers against a model trained from scratch. Route~B corrects forecasts and does not read Chronos-2's hidden states. Adapter settings were fixed, not tuned, so a tuned graph adapter could do better. Intervals rest on 24 test days, and the Route~A sweep adds secondary comparisons that inflate the chance of a spurious interval. Finally, a 24-hour context cannot see weekly patterns, which is why the historical average wins at 60 minutes.
+
+\section{Conclusion and Future Work}
+On METR-LA, the known road graph adds little to a frozen Chronos-2 that already attends across all sensors. Restricting attention to four road neighbours costs 0.8--1.3\% in MAE; larger road neighbourhoods only tie all-sensor attention; and a trained adapter benefits from the graph only with about a week of data, while with three months a no-graph adapter is better. The all-sensor attention result (2.8--4.0\% over per-sensor forecasting) and the adapter's gain over zero-shot with full data (up to 7.5\%) are the positive findings; the graph's own contribution is small.
+
+Remaining steps toward a complete study: (1) train Graph WaveNet under the same splits and low-data prefixes to answer the break-even question against a trained STGNN; (2) give the adapter weekly information, such as the historical-average forecast or a longer context, which should address the 60-minute gap; (3) test an adapter on Chronos-2's hidden states once they are accessible; (4) repeat on PeMS-Bay after checking sensor-ID overlap with LargeST, and on a second TSFM; (5) run the missing-sensor robustness and network-transfer experiments from our proposal.
+
+\label{endmain}
+
+\begin{thebibliography}{99}\small\setlength{\itemsep}{1pt}
+\bibitem{chronos2} A.~F. Ansari et al. Chronos-2: From univariate to universal forecasting. arXiv:2510.15821, 2025.
+\bibitem{chronos} A.~F. Ansari et al. Chronos: Learning the language of time series. \emph{Transactions on Machine Learning Research}, 2024.
+\bibitem{timesfm} A.~Das, W.~Kong, R.~Sen, Y.~Zhou. A decoder-only foundation model for time-series forecasting. In \emph{ICML}, 2024.
+\bibitem{dcrnn} Y.~Li, R.~Yu, C.~Shahabi, Y.~Liu. Diffusion convolutional recurrent neural network: Data-driven traffic forecasting. In \emph{ICLR}, 2018.
+\bibitem{stgcn} B.~Yu, H.~Yin, Z.~Zhu. Spatio-temporal graph convolutional networks: A deep learning framework for traffic forecasting. In \emph{IJCAI}, 2018.
+\bibitem{gwn} Z.~Wu, S.~Pan, G.~Long, J.~Jiang, C.~Zhang. Graph WaveNet for deep spatial-temporal graph modeling. In \emph{IJCAI}, 2019.
+\bibitem{gatv2} S.~Brody, U.~Alon, E.~Yahav. How attentive are graph attention networks? In \emph{ICLR}, 2022.
+\bibitem{pulido} Pulido, Rodrigues. Time series foundation models as strong baselines in transportation forecasting: A large-scale benchmark analysis. arXiv:2602.24238, 2026.
+\bibitem{lizw} Li, Zhao, Wang. Zero-shot traffic flow prediction with foundation models. \emph{Scientific Reports} 16:20472, 2026.
+\bibitem{paysoff} When do foundation models pay off? arXiv:2607.04919, 2026.
+\bibitem{chronosx} S.~Pineda Arango et al. ChronosX: Adapting pretrained time series models with exogenous variables. In \emph{AISTATS}, PMLR 258, 2025.
+\bibitem{adapts} A.~Benechehab et al. AdaPTS: Adapting univariate foundation models to probabilistic multivariate time series forecasting. In \emph{ICML}, PMLR 267, 2025.
+\bibitem{chatsfm} Li et al. Channel adapter for time series foundation models in zero-shot multivariate forecasting. In \emph{ICML}, PMLR 306:67670--67698, 2026.
+\bibitem{topoprimer} Zetlin, Moharreri, Safi. TopoPrimer: The missing topological context in forecasting models. arXiv:2605.15035, 2026.
+\bibitem{kgchronos} Holmberg, Ioup, Abdelguerfi. Knowledge-graph-augmented Chronos-2 for HEC-RAS surrogate forecasting. arXiv:2609.21381, 2026.
+\bibitem{factost} Learning to factorize and adapt: A versatile approach toward universal spatio-temporal foundation models (FactoST). In \emph{NeurIPS}, 2025; arXiv:2601.12083.
+\bibitem{opencity} OpenCity: Open spatio-temporal foundation models for traffic prediction. arXiv:2408.10269, 2024.
+\bibitem{gaspfn} Natter et al. GAS-PFN: Graph-aware spatiotemporal prior-data fitted networks for zero-shot traffic forecasting. arXiv:2610.37598, 2026.
+\bibitem{gupta} Gupta et al. No one-model-fits-all: Uncovering spatio-temporal forecasting trade-offs with graph neural networks and foundation models. In \emph{BuildSys}, 2025; arXiv:2511.05179.
+\bibitem{fore} Fore et al. Pooling helps, learned weighting hurts in-context: Decomposing group attention. arXiv:2610.01831, 2026.
+\bibitem{maslov} S.~Maslov, K.~Sneppen. Specificity and stability in topology of protein networks. \emph{Science} 296(5569):910--913, 2002.
+\bibitem{efron} B.~Efron, R.~J. Tibshirani. \emph{An Introduction to the Bootstrap}. Chapman \& Hall, 1993.
+\bibitem{kunsch} H.~R. K\"unsch. The jackknife and the bootstrap for general stationary observations. \emph{Annals of Statistics} 17(3):1217--1241, 1989.
+\bibitem{adamw} I.~Loshchilov, F.~Hutter. Decoupled weight decay regularization. In \emph{ICLR}, 2019.
+\bibitem{tsl} Torch Spatiotemporal (tsl), processed datasets: \url{https://huggingface.co/datasets/TorchSpatiotemporal/ProcessedDatasets}.
+\end{thebibliography}
+
+\section*{LLM Usage Statement}
+We used Claude (Anthropic) as an assistant throughout the project. It helped us search for and summarise related work, after which we checked the cited papers' abstracts or pages; it drafted the data pipeline, the Route A and Route B code, the unit tests and the Colab notebooks; and it drafted and edited this report. We ran every experiment ourselves on Google Colab, and every number in this report is taken from the saved result files of those runs. The choice of project, the decision to pre-register the analysis, the response to our TA's feedback and the final claims are ours, and we take responsibility for them.
+
+\section*{Code Availability}
+Code, notebooks, unit tests, the pre-registered analysis plan and all result files: \textcolor{red}{\url{https://github.com/YOUR-ACCOUNT/ai651-d1-chronos2-roadgraph}} (replace YOUR-ACCOUNT before submission). The repository includes the 27 trained adapters and every result file, so the test numbers can be checked without retraining.
+
+\appendix
+\section{Validation results}\label{app:val}
+\begin{table}[h]
+\centering\small
+\caption{Validation (285 windows, 13 days), Route A sweep: MAE in mph. All-sensor Chronos-2: 2.820 / 3.366 / 4.071; per sensor: 2.903 / 3.499 / 4.303.}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+$k$ & Road 15 & Random 15 & Road 60 & Random 60\\
+\midrule
+4 & 2.833 & 2.859 & 4.140 & 4.124\\
+8 & 2.815 & 2.841 & 4.075 & 4.097\\
+16 & 2.807 & 2.835 & 4.047 & 4.079\\
+32 & 2.810 & 2.828 & 4.039 & 4.078\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\caption{Validation, Route B: MAE in mph, mean of three seeds; zero-shot all-sensor 2.820 / 3.366 / 4.071 (RMSE 60: 8.562).}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Data & Adapter & MAE 15 & MAE 30 & MAE 60 & RMSE 60\\
+\midrule
+\multirow{3}{*}{3\%} & MLP & 3.022 & 3.785 & 4.640 & 8.131\\
+ & GATv2 road & 2.932 & 3.573 & 4.358 & 7.869\\
+ & GATv2 rewired & 2.921 & 3.605 & 4.490 & 8.002\\
+\midrule
+\multirow{3}{*}{10\%} & MLP & 2.875 & 3.445 & 4.022 & 7.761\\
+ & GATv2 road & 2.835 & 3.327 & 3.921 & 7.675\\
+ & GATv2 rewired & 2.851 & 3.365 & 3.897 & 7.722\\
+\midrule
+\multirow{3}{*}{100\%} & MLP & 2.795 & 3.271 & 3.758 & 7.480\\
+ & GATv2 road & 2.778 & 3.265 & 3.800 & 7.538\\
+ & GATv2 rewired & 2.827 & 3.279 & 3.799 & 7.628\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\caption{Route B on test by data size: MAE in mph, mean of three seeds, with the seed standard deviation of 60-minute MAE.}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Data & Adapter & MAE 15 & MAE 30 & MAE 60 & sd 60\\
+\midrule
+\multirow{3}{*}{3\%} & MLP & 3.245 & 4.074 & 5.320 & 0.172\\
+ & GATv2 road & 3.175 & 3.897 & 5.056 & 0.045\\
+ & GATv2 rewired & 3.164 & 3.931 & 5.164 & 0.029\\
+\midrule
+\multirow{3}{*}{10\%} & MLP & 3.053 & 3.615 & 4.507 & 0.037\\
+ & GATv2 road & 3.036 & 3.551 & 4.506 & 0.011\\
+ & GATv2 rewired & 3.056 & 3.573 & 4.476 & 0.015\\
+\midrule
+\multirow{3}{*}{100\%} & MLP & 2.998 & 3.475 & 4.251 & 0.007\\
+ & GATv2 road & 2.987 & 3.498 & 4.415 & 0.027\\
+ & GATv2 rewired & 3.031 & 3.507 & 4.382 & 0.007\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

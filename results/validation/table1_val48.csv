@@ -1,0 +1,7 @@
+method,MAE 15,MAE 30,MAE 60,RMSE 60
+historical_average,4.221,4.241,4.147,7.67
+last_value,3.328,4.006,4.922,9.996
+chronos2_per_sensor,2.997,3.662,4.496,9.557
+chronos2_all_sensor,2.891,3.484,4.153,8.75
+routeA_k4,2.915,3.546,4.272,9.035
+routeA_k4_rewired,2.932,3.537,4.23,8.927

@@ -1,0 +1,9 @@
+# Versions we ran with on Colab: chronos-forecasting 3.0.0, torch 2.14.1+cu130, numpy 2.4.6.
+chronos-forecasting==3.0.0
+torch>=2.4
+numpy>=2.0
+pandas>=2.2
+tables>=3.9          # reads metr_la.h5
+huggingface_hub>=0.24
+matplotlib>=3.8
+pytest>=8            # tests only
