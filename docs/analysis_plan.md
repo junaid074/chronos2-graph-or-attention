@@ -1,11 +1,15 @@
 # Analysis plan: Does Chronos-2 still need the road graph? (AI651 D1)
 
 **Authors:** Junaid Tariq (25280044), Daniyal Tayyub (24280023)
-**Status:** DRAFT until committed. **Commit this file BEFORE running the full test evaluation.**
-**Commit date / hash:** ______________________
 
-> The thresholds and predictions below are proposals. Edit them, then commit. Anything changed after
-> results are seen goes in the deviations log (section 6), and those results are labelled exploratory.
+**Status:** Completed internal analysis plan and deviations log.
+
+**First recorded in Git:** 22 December 2026 (`83022a1`).
+
+Section 6 records the settings as frozen on 16 December 2026 before test evaluation.
+The first Git commit came after evaluation and does not independently verify that timing.
+Sections 1–5 retain the original protocol and predictions; section 6 records changes and identifies
+the comparisons actually run.
 
 ## 1. Fixed protocol (not changed after seeing test results)
 
