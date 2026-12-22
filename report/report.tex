@@ -27,20 +27,22 @@
 \end{abstract}
 
 \section{Introduction}
-When traffic slows at one detector, a change in speed at a nearby detector may help predict what happens next. A road graph tells a model which detectors are connected. The recent speed readings may also reveal that connection, even if the model has never seen the map.
+When traffic slows at one detector, speeds at nearby detectors may help predict what happens next. A road graph identifies those neighbours explicitly. Chronos-2 \cite{chronos2} can instead use attention to share information among sensors in the same input group.
 
-Chronos-2 \cite{chronos2} lets time series in the same input group exchange information through attention. This gives us a way to separate two questions that a comparison with an independent, per-sensor forecast would conflate. Does it help to see other sensors? If so, does it help to choose them by road distance?
+An improvement over independent forecasts would tell us that other sensors help, but not whether road distance helps us choose them. In \textbf{Route A}, we asked whether grouping each sensor with its road neighbours improves on forecasting all sensors together (\textbf{RQ1}). We also rewired the graph to change which sensors shared a group without changing its size.
 
-We kept Chronos-2 frozen throughout. In \textbf{Route A} we changed only the input groups, asking whether a local road neighbourhood gives better forecasts than the entire network (\textbf{RQ1}). In \textbf{Route B} we left all sensors in the group and trained a small model to correct the forecast. We asked how much history this adapter needs to improve on the original forecast (\textbf{RQ2}) and whether its gains depend on the road graph (\textbf{RQ3}).
+In \textbf{Route B}, we trained small adapters to correct the all-sensor forecast. How much training history does an adapter need to improve on Chronos-2 (\textbf{RQ2})? When it does improve, how much of the gain comes from the road graph rather than the extra model capacity (\textbf{RQ3})?
 
-The choice of controls matters for both routes. Enlarging a neighbourhood gives the model more readings regardless of which sensors supply them. Likewise, a trained adapter can correct systematic errors without using any edges. We therefore compared road neighbours with rewired neighbours at the same group size, and the trained graph adapter with both a rewired version and an MLP of nearly identical size.
+\textbf{Scope.} We kept Chronos-2 frozen and evaluated forecasts 15, 30 and 60 minutes ahead on the 207 sensors of METR-LA. We did not train a standalone graph neural network for traffic forecasting, so we cannot say how much data it would need to outperform Chronos-2.
 
 \section{Related Work}
-\textbf{Traffic forecasting.} DCRNN \cite{dcrnn} models traffic as diffusion over a directed graph. STGCN \cite{stgcn} combines graph and temporal convolutions, while Graph WaveNet \cite{gwn} can learn additional connections from the data. These models learn from the target network's history. In contrast, pretrained time-series models such as Chronos and TimesFM \cite{chronos,timesfm} can forecast a new series without fitting to that network. Such zero-shot forecasts are competitive on several transport benchmarks \cite{pulido,lizw}. They are particularly useful when local data are scarce and fine-tuning may hurt accuracy \cite{paysoff}.
+\textbf{Traffic forecasting.} DCRNN \cite{dcrnn} models traffic as diffusion over a directed graph. STGCN \cite{stgcn} combines graph and temporal convolutions, while Graph WaveNet \cite{gwn} learns additional connections from data. Unlike these models, Chronos and TimesFM \cite{chronos,timesfm} can forecast without training on the target network. Zero-shot forecasts are competitive on several transport benchmarks \cite{pulido,lizw}, and fine-tuning can hurt accuracy when local data are scarce \cite{paysoff}.
 
-\textbf{Where spatial information enters.} FactoST, OpenCity and GAS-PFN incorporate spatial structure during model development or pretraining \cite{factost,opencity,gaspfn}. An alternative is to adapt an existing forecaster. ChronosX adds exogenous variables \cite{chronosx}, while AdaPTS and ChaTSFM model relationships between channels \cite{adapts,chatsfm}. TopoPrimer uses a topology derived from correlations and includes METR-LA in its evaluation \cite{topoprimer}. KG-Chronos-2 combines a frozen forecaster with graph retrieval and a correction model for hydraulic simulation \cite{kgchronos}. Our adapter instead uses the measured road distances between detectors.
+\textbf{Spatial information.} Models such as FactoST, OpenCity and GAS-PFN combine pretraining with spatial modelling \cite{factost,opencity,gaspfn}. Other approaches adapt an existing forecaster. ChronosX adds exogenous variables \cite{chronosx}, while AdaPTS and ChaTSFM model relationships between channels \cite{adapts,chatsfm}. TopoPrimer uses correlation-derived topology on datasets including METR-LA \cite{topoprimer}. KG-Chronos-2 combines graph retrieval with forecast correction for hydraulic simulation \cite{kgchronos}.
 
-\textbf{Why compare against all sensors?} Gupta et al.\ \cite{gupta} found modest gains from combining neighbouring forecasts, but a natively multivariate model performed better. Fore et al.\ \cite{fore} found that pooling across series accounted for much of the benefit of Chronos-2's group attention. Both observations motivated our choice of all-sensor Chronos-2 as the reference: it already has access to every reading available to a local group.
+\textbf{Cross-series attention.} Gupta et al.\ \cite{gupta} found that combining neighbouring forecasts helped less than using a multivariate model. Fore et al.\ \cite{fore} attributed much of the benefit of Chronos-2's group attention to pooling across series.
+
+\textbf{Research gap.} These studies leave open whether the road map improves forecasts when a frozen model already sees every sensor. We compare road-based groups with all-sensor attention, then test the road-graph adapter against two controls: the same adapter on a rewired graph and a similarly sized MLP that uses no graph.
 
 \begin{figure*}[t]
 \centering
@@ -207,7 +209,7 @@ For zero-shot forecasting on METR-LA, we would keep all 207 sensors in one group
 
 We would first repeat the 8.3-day experiment across start dates and rewired graphs. To investigate the 60-minute result, we would compare the same MLP with and without a historical-average feature fitted only on the available training prefix. Training Graph WaveNet on those same prefixes would address the comparison left open by C4.
 
-\section*{Code and reproducibility}
+\section*{Code availability}
 The repository contains the Colab notebooks, analysis log, 27 adapters and saved scores. The test notebooks used \texttt{chronos-forecasting} 3.0.0 on A100 and L4 GPUs. Both produced the same all-sensor scores to three decimals. The original Route~A output retained a validation label; the split field, dates and 571 windows identify the test run. Figure~\ref{fig:ksweep} uses those test scores.
 \par\noindent\href{https://github.com/junaid074/chronos2-graph-or-attention}{\small\underline{github.com/junaid074/chronos2-graph-or-attention}}
 
